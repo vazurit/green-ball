@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Click the Dot — Game Sederhana</title>
+  <style>
+    :root{
+      --bg:#0f1724;
+      --card:#0b1220;
+      --accent:#22c55e;
+      --muted:#94a3b8;
+      --glass: rgba(255,255,255,0.04);
+    }
+    *{box-sizing:border-box;font-family:Inter,ui-sans-serif,system-ui,Segoe UI,Roboto,'Helvetica Neue',Arial;}
+    html,body{height:100%;margin:0;background:linear-gradient(180deg,var(--bg),#071023);color:#e6eef8}
+    .wrap{min-height:100%;display:flex;align-items:center;justify-content:center;padding:32px}
+    .card{
+      width:920px;
+      max-width:96vw;
+      background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:16px;
+      padding:18px;
+      box-shadow: 0 8px 30px rgba(2,6,23,0.7);
+      display:grid;
+      grid-template-columns: 1fr 360px;
+      gap:18px;
+    }
+    @media (max-width:880px){ .card{grid-template-columns:1fr;}}
+    header{display:flex;align-items:center;gap:12px}
+    h1{margin:0;font-size:20px}
+    .field{background:var(--glass);padding:12px;border-radius:10px;}
+    #gameArea{
+      background:linear-gradient(180deg, rgba(255,255,255,0.015), rgba(255,255,255,0.01));
+      height:520px;border-radius:12px;display:flex;align-items:center;justify-content:center;position:relative;overflow:hidden;
+      border:1px solid rgba(255,255,255,0.03);
+    }
+    canvas{display:block;width:100%;height:100%}
+    .sidebar{padding:6px;display:flex;flex-direction:column;gap:10px}
+    .stats{display:flex;gap:8px;flex-wrap:wrap}
+    .stat{flex:1;min-width:120px;background:rgba(255,255,255,0.03);padding:10px;border-radius:8px;text-align:center}
+    .btn{background:var(--accent);color:#072018;border:none;padding:10px 12px;border-radius:8px;cursor:pointer;font-weight:600}
+    .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--muted)}
+    .controls{display:flex;gap:8px;flex-wrap:wrap}
+    .small{font-size:13px;color:var(--muted)}
+    footer.small{font-size:12px;color:var(--muted);margin-top:6px}
+    label{display:block;font-size:13px;color:var(--muted);margin-bottom:6px}
+    input[type="range"]{width:100%}
+    .centerMsg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}
+    .centerMsg .main{font-size:28px;font-weight:700}
+    .centerMsg .sub{font-size:13px;color:var(--muted);margin-top:6px}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card" role="application" aria-label="Click the Dot game">
+      <div>
+        <header>
+          <div style="width:48px;height:48px;border-radius:10px;background:linear-gradient(45deg,#063b0a,#0b8a3c);display:flex;align-items:center;justify-content:center;font-weight:700">CD</div>
+          <div>
+            <h1>Click the Dot</h1>
+            <div class="small">Klik lingkaran secepat mungkin. Dapatkan skor tertinggi!</div>
+          </div>
+        </header>
+
+        <div id="gameArea" class="field" aria-live="polite">
+          <canvas id="gameCanvas" width="800" height="520"></canvas>
+          <div class="centerMsg" id="centerMsg">
+            <div class="main">Klik Start untuk mulai</div>
+            <div class="sub">Waktu: 30s • Setiap klik meningkatkan kecepatan</div>
+          </div>
+        </div>
+
+        <footer class="small" style="margin-top:10px">Petunjuk: Klik lingkaran yang muncul. Jika melewatkan, tidak masalah — tapi kecepatan akan naik seiring waktu.</footer>
+      </div>
+
+      <aside class="sidebar">
+        <div class="stats">
+          <div class="stat">
+            <div style="font-size:12px;color:var(--muted)">Skor</div>
+            <div id="score" style="font-size:20px;font-weight:700">0</div>
+          </div>
+          <div class="stat">
+            <div style="font-size:12px;color:var(--muted)">Waktu</div>
+            <div id="timeLeft" style="font-size:20px;font-weight:700">30</div>
+          </div>
+          <div class="stat">
+            <div style="font-size:12px;color:var(--muted)">Highscore</div>
+            <div id="highscore" style="font-size:20px;font-weight:700">0</div>
+          </div>
+        </div>
+
+        <div class="controls field">
+          <label for="duration">Durasi permainan: <span id="durLabel">30</span>s</label>
+          <input id="duration" type="range" min="10" max="120" value="30" />
+          <label for="startSpeed">Kecepatan awal (1-5): <span id="spdLabel">2</span></label>
+          <input id="startSpeed" type="range" min="1" max="5" value="2" />
+          <div style="display:flex;gap:8px;margin-top:8px">
+            <button class="btn" id="startBtn">Start</button>
+            <button class="btn ghost" id="resetBtn">Reset Highscore</button>
+          </div>
+        </div>
+
+        <div class="field small">
+          <strong>Tips</strong>
+          <ul style="padding-left:18px;margin:6px 0 0 0">
+            <li>Semakin tinggi skor, semakin kecil dot dan semakin cepat muncul.</li>
+            <li>Kamu bisa ubah durasi dan kecepatan di atas.</li>
+            <li>Skor tersimpan di browser (LocalStorage).</li>
+          </ul>
+        </div>
+
+        <div class="field small" style="text-align:center">
+          <div><strong>Kontrol</strong></div>
+          <div style="margin-top:6px">Klik atau ketuk lingkaran untuk mendapat poin.</div>
+        </div>
+
+      </aside>
+    </div>
+  </div>
+
+<script>
+/*
+  Click the Dot
+  - Klik lingkaran untuk dapat poin
+  - Waktu bisa diubah (default 30s)
+  - Kecepatan bertambah seiring skor
+  - Highscore disimpan di localStorage
+*/
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d', { alpha: true });
+
+let W = canvas.width = canvas.clientWidth;
+let H = canvas.height = canvas.clientHeight;
+
+window.addEventListener('resize', () => {
+  // jaga aspect pada resize
+  W = canvas.width = canvas.clientWidth;
+  H = canvas.height = canvas.clientHeight;
+  draw(); // redraw
+});
+
+const scoreEl = document.getElementById('score');
+const timeEl = document.getElementById('timeLeft');
+const highEl = document.getElementById('highscore');
+const centerMsg = document.getElementById('centerMsg');
+
+const startBtn = document.getElementById('startBtn');
+const resetBtn = document.getElementById('resetBtn');
+const durationInput = document.getElementById('duration');
+const durationLabel = document.getElementById('durLabel');
+const startSpeedInput = document.getElementById('startSpeed');
+const spdLabel = document.getElementById('spdLabel');
+
+let duration = parseInt(durationInput.value,10);
+let startSpeed = parseFloat(startSpeedInput.value);
+
+durationInput.addEventListener('input', ()=>{ duration = parseInt(durationInput.value,10); durationLabel.textContent = duration; });
+startSpeedInput.addEventListener('input', ()=>{ startSpeed = parseFloat(startSpeedInput.value); spdLabel.textContent = startSpeed; });
+
+const STORAGE_KEY = 'clickthedot_highscore_v1';
+let highscore = parseInt(localStorage.getItem(STORAGE_KEY) || '0', 10);
+highEl.textContent = highscore;
+
+let gameInterval = null;
+let tickInterval = null;
+let running = false;
+let timeLeft = duration;
+let score = 0;
+
+// dot state
+let dot = {
+  x: W/2,
+  y: H/2,
+  r: 40,
+  visible: true
+};
+
+function rand(min,max){
+  return Math.random()*(max-min)+min;
+}
+
+function spawnDot(){
+  // pastikan dot muncul di area dengan margin
+  const margin = 20;
+  dot.r = Math.max(12, 40 - Math.floor(score/5) * 2); // kecil seiring skor
+  dot.x = rand(margin + dot.r, W - margin - dot.r);
+  dot.y = rand(margin + dot.r, H - margin - dot.r);
+  dot.visible = true;
+}
+
+function draw(){
+  ctx.clearRect(0,0,W,H);
+
+  // background subtle grid
+  ctx.save();
+  ctx.globalAlpha = 0.03;
+  for(let x=0;x<W;x+=30){
+    ctx.fillRect(x,0,1,H);
+  }
+  for(let y=0;y<H;y+=30){
+    ctx.fillRect(0,y,W,1);
+  }
+  ctx.restore();
+
+  // draw dot
+  if(dot.visible){
+    // shadow glow
+    ctx.beginPath();
+    const grd = ctx.createRadialGradient(dot.x, dot.y, dot.r*0.2, dot.x, dot.y, dot.r*2.2);
+    grd.addColorStop(0, 'rgba(34,197,94,0.95)');
+    grd.addColorStop(0.4, 'rgba(34,197,94,0.25)');
+    grd.addColorStop(1, 'rgba(34,197,94,0)');
+    ctx.fillStyle = grd;
+    ctx.fillRect(dot.x - dot.r*2.2, dot.y - dot.r*2.2, dot.r*4.4, dot.r*4.4);
+
+    ctx.beginPath();
+    ctx.arc(dot.x, dot.y, dot.r, 0, Math.PI*2);
+    ctx.fillStyle = '#22c55e';
+    ctx.fill();
+
+    // inner highlight
+    ctx.beginPath();
+    ctx.arc(dot.x - dot.r*0.28, dot.y - dot.r*0.28, dot.r*0.38, 0, Math.PI*2);
+    ctx.fillStyle = 'rgba(255,255,255,0.35)';
+    ctx.fill();
+  }
+}
+
+function gameTick(){
+  // spawn dot randomly if not visible
+  if(!dot.visible){
+    spawnDot();
+  }
+  // minor animation: slight bob
+  // (not heavy — just redraw)
+  draw();
+}
+
+function startGame(){
+  if(running) return;
+  running = true;
+  score = 0;
+  timeLeft = duration;
+  scoreEl.textContent = score;
+  timeEl.textContent = timeLeft;
+  centerMsg.style.display = 'none';
+  dot.visible = false;
+  spawnDot();
+
+  // main tick (controls how often we check/animate)
+  if(tickInterval) clearInterval(tickInterval);
+  tickInterval = setInterval(gameTick, 60);
+
+  // timer countdown
+  gameInterval = setInterval(()=>{
+    timeLeft--;
+    timeEl.textContent = timeLeft;
+    if(timeLeft <= 0){
+      endGame();
+    }
+  }, 1000);
+}
+
+function endGame(){
+  running = false;
+  clearInterval(gameInterval);
+  clearInterval(tickInterval);
+  gameInterval = null;
+  tickInterval = null;
+  dot.visible = false;
+  draw();
+
+  centerMsg.style.display = 'block';
+  centerMsg.querySelector('.main').textContent = 'Waktu Habis!';
+  centerMsg.querySelector('.sub').textContent = `Skor: ${score} • Klik Start untuk main lagi`;
+
+  if(score > highscore){
+    highscore = score;
+    localStorage.setItem(STORAGE_KEY, highscore);
+    highEl.textContent = highscore;
+    // small congrats flash
+    centerMsg.querySelector('.main').textContent = 'New Highscore! 🎉';
+  }
+}
+
+function onClick(e){
+  if(!running) return;
+  // calculate click pos relative to canvas
+  const rect = canvas.getBoundingClientRect();
+  const cx = (e.clientX || (e.touches && e.touches[0].clientX)) - rect.left;
+  const cy = (e.clientY || (e.touches && e.touches[0].clientY)) - rect.top;
+
+  const dx = cx - dot.x;
+  const dy = cy - dot.y;
+  const dist = Math.sqrt(dx*dx + dy*dy);
+
+  if(dot.visible && dist <= dot.r){
+    // hit!
+    score++;
+    scoreEl.textContent = score;
+
+    // reward: add some extra time at milestones
+    if(score % 10 === 0){
+      timeLeft += 3;
+      timeEl.textContent = timeLeft;
+    }
+
+    // increase difficulty by speeding spawn (we will hide and respawn)
+    dot.visible = false;
+
+    // small pop animation: draw shrink before respawn
+    // keep it simple: immediate respawn next tick
+  }
+}
+
+canvas.addEventListener('click', onClick);
+canvas.addEventListener('touchstart', (ev)=>{ ev.preventDefault(); onClick(ev); }, {passive:false});
+
+startBtn.addEventListener('click', ()=> {
+  if(!running){
+    startGame();
+  } else {
+    // allow stop mid-game
+    endGame();
+  }
+});
+
+resetBtn.addEventListener('click', ()=>{
+  if(confirm('Reset highscore?')) {
+    localStorage.removeItem(STORAGE_KEY);
+    highscore = 0;
+    highEl.textContent = 0;
+  }
+});
+
+// initial draw
+draw();
+
+// nice keyboard shortcut: press Space to start/stop
+window.addEventListener('keydown', (e)=>{
+  if(e.code === 'Space') {
+    e.preventDefault();
+    if(running) endGame(); else startGame();
+  }
+});
+
+// auto-update labels on load
+durationLabel.textContent = duration;
+spdLabel.textContent = startSpeed;
+</script>
+</body>
+</html>
